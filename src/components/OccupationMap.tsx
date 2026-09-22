@@ -163,7 +163,9 @@ function OccupationMapView({snapshot, skills, onSelect, model, active, drilldown
   const searchFocusTimer = useRef<number | null>(null);
   const gestureBeganOnNode = useRef(false);
   const lastNodeClick = useRef<{time: number; x: number; y: number} | null>(null);
-  const drag = useRef<{x: number; y: number; originX: number; originY: number} | null>(null);
+  const pointers = useRef(new Map<number, {x: number; y: number}>());
+  const suppressGestureClick = useRef(false);
+  const drag = useRef<{x: number; y: number; distance: number; view: typeof view; left: number; top: number; scale: number} | null>(null);
   const cancelSearchFocus = useCallback(() => {
     if (searchFocusTimer.current !== null) window.clearTimeout(searchFocusTimer.current);
     searchFocusTimer.current = null;
@@ -306,16 +308,42 @@ function OccupationMapView({snapshot, skills, onSelect, model, active, drilldown
     choose(next);
     nodeRefs.current.get(next.occupation.code)?.focus();
   }
+  function gesturePosition() {
+    const [first, second] = [...pointers.current.values()];
+    return second ? {x: (first.x + second.x) / 2, y: (first.y + second.y) / 2,
+      distance: Math.hypot(second.x - first.x, second.y - first.y)} : {...first, distance: 0};
+  }
+  function rebaseGesture(svg: SVGSVGElement) {
+    const matrix = svg.getScreenCTM();
+    drag.current = pointers.current.size && matrix ? {...gesturePosition(), view,
+      left: matrix.e + view.x * matrix.a, top: matrix.f + view.y * matrix.d, scale: matrix.a / view.zoom} : null;
+  }
   function startDrag(event: PointerEvent<SVGSVGElement>) {
-    if ((event.target as Element).closest('[data-testid="map-node"]') || view.zoom === 1) return;
+    if (event.button !== 0) return;
+    if (!pointers.current.size) suppressGestureClick.current = false;
+    if (event.pointerType !== 'touch' && ((event.target as Element).closest('[data-testid="map-node"]') || view.zoom === 1)) return;
     cancelSearchFocus();
-    drag.current = {x: event.clientX, y: event.clientY, originX: view.x, originY: view.y};
-    event.currentTarget.setPointerCapture(event.pointerId);
+    pointers.current.set(event.pointerId, {x: event.clientX, y: event.clientY});
+    if (pointers.current.size > 1) suppressGestureClick.current = true;
+    // Capture on the original circle so a stationary tap still selects it.
+    (event.target as Element).setPointerCapture(event.pointerId);
+    rebaseGesture(event.currentTarget);
   }
   function moveDrag(event: PointerEvent<SVGSVGElement>) {
-    if (!drag.current) return;
-    const scale = Math.min(event.currentTarget.clientWidth / WIDTH, event.currentTarget.clientHeight / HEIGHT) * view.zoom;
-    setView(clampView(drag.current.originX - (event.clientX - drag.current.x) / scale, drag.current.originY - (event.clientY - drag.current.y) / scale, view.zoom));
+    if (!pointers.current.has(event.pointerId) || !drag.current) return;
+    pointers.current.set(event.pointerId, {x: event.clientX, y: event.clientY});
+    const start = drag.current, current = gesturePosition();
+    if (Math.hypot(current.x - start.x, current.y - start.y) > 5) suppressGestureClick.current = true;
+    if (!suppressGestureClick.current) return;
+    const zoom = Math.max(1, Math.min(4, start.view.zoom * (start.distance > 0 ? current.distance / start.distance : 1)));
+    const anchorX = start.view.x + (start.x - start.left) / (start.scale * start.view.zoom);
+    const anchorY = start.view.y + (start.y - start.top) / (start.scale * start.view.zoom);
+    setView(clampView(anchorX - (current.x - start.left) / (start.scale * zoom),
+      anchorY - (current.y - start.top) / (start.scale * zoom), zoom));
+  }
+  function endDrag(event: PointerEvent<SVGSVGElement>) {
+    if (!pointers.current.delete(event.pointerId)) return;
+    rebaseGesture(event.currentTarget);
   }
   return <div>
     <div className="map-summary">
@@ -357,12 +385,12 @@ function OccupationMapView({snapshot, skills, onSelect, model, active, drilldown
           <button type="button" className="secondary" onClick={resetView}>Reset view</button>
           <button type="button" className="secondary" disabled={!selected} onClick={clearSelection}>Clear selection</button>
           <span>{Math.round(view.zoom * 100)}%</span>
-          {view.zoom > 1 && <div className="map-pan-controls">
-            <button type="button" className="secondary" aria-label="Pan left" onClick={() => panBy(-100, 0)}>←</button>
-            <button type="button" className="secondary" aria-label="Pan right" onClick={() => panBy(100, 0)}>→</button>
-            <button type="button" className="secondary" aria-label="Pan up" onClick={() => panBy(0, -100)}>↑</button>
-            <button type="button" className="secondary" aria-label="Pan down" onClick={() => panBy(0, 100)}>↓</button>
-          </div>}
+          <div className="map-pan-controls">
+            <button type="button" className="secondary" aria-label="Pan left" disabled={view.zoom === 1} onClick={() => panBy(-100, 0)}>←</button>
+            <button type="button" className="secondary" aria-label="Pan right" disabled={view.zoom === 1} onClick={() => panBy(100, 0)}>→</button>
+            <button type="button" className="secondary" aria-label="Pan up" disabled={view.zoom === 1} onClick={() => panBy(0, -100)}>↑</button>
+            <button type="button" className="secondary" aria-label="Pan down" disabled={view.zoom === 1} onClick={() => panBy(0, 100)}>↓</button>
+          </div>
         </div>
 
         <p className="map-selection-caption" data-testid="map-selection-caption" aria-live="polite">{selected ? <><strong>{selected.occupation.title}</strong><span>{occupationFamilyName(selected.occupation.code)}</span><span>{selected.occupation.exposure ?? 'Unavailable'} AI exposure · {selected.occupation.code}{selectedVisible ? '' : ' · outside current filters'}</span><button type="button" className="text-button" onClick={() => {selectionRef.current?.focus({preventScroll: true}); selectionRef.current?.scrollIntoView({block: 'start'});}}>Jump to skill details</button></> : 'Select a circle to identify an occupation and see its skill matches below.'}</p>
@@ -373,8 +401,9 @@ function OccupationMapView({snapshot, skills, onSelect, model, active, drilldown
           </span>)}
         </div>
         <div className="map-canvas-wrap">
-          <svg ref={svgRef} data-testid="occupation-map" data-projection="umap" className="map-canvas" style={{touchAction: view.zoom > 1 ? 'none' : 'pan-y'}} viewBox={`${view.x} ${view.y} ${WIDTH / view.zoom} ${HEIGHT / view.zoom}`} role="group" tabIndex={0} aria-label="Occupations positioned by similarity of skill importance ratings" aria-describedby="map-instructions map-edge-explanation" onKeyDown={keyboardMap}
+          <svg ref={svgRef} data-testid="occupation-map" data-projection="umap" className="map-canvas" viewBox={`${view.x} ${view.y} ${WIDTH / view.zoom} ${HEIGHT / view.zoom}`} role="group" tabIndex={0} aria-label="Occupations positioned by similarity of skill importance ratings" aria-describedby="map-instructions map-edge-explanation" onKeyDown={keyboardMap}
             onClickCapture={event => {
+              if (suppressGestureClick.current && event.detail !== 0) {event.stopPropagation(); event.preventDefault(); return;}
               const recent = lastNodeClick.current;
               const continuesNodeGesture = event.detail > 1 && recent && event.timeStamp - recent.time < 600 && Math.hypot(event.clientX - recent.x, event.clientY - recent.y) < 6;
               // Auto-framing can put another node under the second click.
@@ -390,7 +419,7 @@ function OccupationMapView({snapshot, skills, onSelect, model, active, drilldown
               // The first click may recenter a node before the second arrives.
               if (!(event.target as Element).closest('[data-testid="map-node"]') && !gestureBeganOnNode.current && !movedFromNode) clearSelection();
               gestureBeganOnNode.current = false;
-            }} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={() => {drag.current = null;}} onPointerCancel={() => {drag.current = null;}}>
+            }} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag}>
             <title>Occupation skill map</title>
             <desc>One circle per occupation with skill evidence. Circle size and color show relative AI exposure. Use the searchable list as an alternative to the map.</desc>
             {selectedVisible && selected && neighbors.filter(match => visibleCodes.has(match.node.occupation.code)).map(match => <line key={match.node.occupation.code} className="map-connection" x1={point(selected).x} y1={point(selected).y} x2={point(match.node).x} y2={point(match.node).y} strokeWidth={1.5 / view.zoom} aria-hidden="true"/>)}
@@ -414,7 +443,7 @@ function OccupationMapView({snapshot, skills, onSelect, model, active, drilldown
           {!visible.length && <p className="map-empty">No mapped occupations match the current filters. Choose another job family or exposure category, or return both filters to All.</p>}
         </div>
         <p id="map-edge-explanation" className="map-edge-explanation"><strong>Lines connect</strong> the selected occupation to up to five closest skill matches, using the same rating similarity as the layout: smaller average differences mean a closer match. They do not indicate equal AI exposure or causality. Only visible endpoints connect; exact counts and skill names are below.</p>
-        <p id="map-instructions" className="hint">Selecting a circle zooms into its surroundings; search highlights and frames matching occupations. Scroll over the map to zoom, then drag or use the pan buttons. Keyboard: focus the map and press +/− to zoom; on a circle, arrow keys select the previous or next occupation, and Enter or Space selects the focused circle. Double-click the background, press Escape while the map has focus, or use Clear selection to deselect. Reset view restores the full zoom without clearing selection or filters.</p>
+        <p id="map-instructions" className="hint">Selecting a circle zooms into its surroundings; search highlights and frames matching occupations. Pinch with two fingers or scroll over the map to zoom, then drag or use the pan buttons. Swipe outside the map to scroll the page. Keyboard: focus the map and press +/− to zoom; on a circle, arrow keys select the previous or next occupation, and Enter or Space selects the focused circle. Double-click the background, press Escape while the map has focus, or use Clear selection to deselect. Reset view restores the full zoom without clearing selection or filters.</p>
         <p className="hint">Positions stay fixed as you filter. Nearby circles are gently spread apart for readability. UMAP emphasizes local skill neighborhoods; distances and cluster gaps are approximate. Use the list to reach overlapping circles.</p>
       </div>
       <aside className="map-occupation-list" aria-labelledby="map-list-heading">

@@ -124,7 +124,7 @@ try{
  await page.waitForFunction(()=>Number(document.querySelector('[data-testid="occupation-map"]').getAttribute('viewBox').split(' ')[2])===180);
  await page.getByRole('button',{name:'Reset view',exact:true}).click();
  assert.equal(await chart.getAttribute('viewBox'),initialView);
- assert.equal(await chart.evaluate(el=>getComputedStyle(el).touchAction),'pan-y');
+ assert.equal(await chart.evaluate(el=>getComputedStyle(el).touchAction),'none','pinch is available even at full zoom');
  await matched.first().dblclick();
  assert.match(await page.getByTestId('map-selection-caption').innerText(),/Computer programmers/i);
  const selectedView=await chart.getAttribute('viewBox');

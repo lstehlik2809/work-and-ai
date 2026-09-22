@@ -32,7 +32,7 @@
     "ai-context:fetch": "node scripts/data/ai-context.mjs --fetch",
     "validate:ai-context": "node scripts/data/ai-context.mjs --check",
     "browser:ai-context": "node scripts/ai-context-browser-check.mjs",
-    "browser:map": "node scripts/occupation-map-browser-check.mjs",
+    "browser:map": "node scripts/occupation-map-browser-check.mjs && node scripts/map-touch-browser-check.mjs",
     "semantic:fetch": "node scripts/semantic/assets.mjs --fetch",
     "browser:semantic": "node scripts/semantic-browser-suite.mjs",
     "prebuild": "node scripts/semantic/assets.mjs"
