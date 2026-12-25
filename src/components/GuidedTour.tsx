@@ -22,9 +22,6 @@ const steps: {title: string; body: string; target: string; preferred?: string; v
     body: 'Use Take a tour whenever you want a reminder. Finish or skip to return to where you started, with your searches, selections and comparisons preserved.'},
 ];
 
-function hasSeenTour() {
-  try {return localStorage.getItem(TOUR_STORAGE_KEY) === 'seen';} catch {return false;}
-}
 
 export default function GuidedTour({ready, request, onViewChange}: {
   ready: boolean; request: number; onViewChange: (view: TourView | null) => void;
@@ -32,7 +29,7 @@ export default function GuidedTour({ready, request, onViewChange}: {
   const [index, setIndex] = useState<number | null>(null);
   const [spotlight, setSpotlight] = useState<{left: number; top: number; width: number; height: number; target: string} | null>(null);
   const dialog = useRef<HTMLDialogElement>(null), card = useRef<HTMLDivElement>(null), heading = useRef<HTMLHeadingElement>(null);
-  const attempted = useRef(false), handledRequest = useRef(0), origin = useRef({x: 0, y: 0});
+  const handledRequest = useRef(0), origin = useRef({x: 0, y: 0});
   const restoreFrame = useRef(0);
   const viewCallback = useRef(onViewChange);
   useLayoutEffect(() => {viewCallback.current = onViewChange;});
@@ -41,9 +38,7 @@ export default function GuidedTour({ready, request, onViewChange}: {
     if (!ready) return;
     const replay = request !== handledRequest.current;
     handledRequest.current = request;
-    const auto = !attempted.current && !hasSeenTour();
-    attempted.current = true;
-    if (!replay && !auto) return;
+    if (!replay) return;
     cancelAnimationFrame(restoreFrame.current);
     origin.current = {x: window.scrollX, y: window.scrollY};
     try {localStorage.setItem(TOUR_STORAGE_KEY, 'seen');} catch {/* Persistence is best effort. */}

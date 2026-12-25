@@ -21,3 +21,14 @@
 .tab-header-subtitle{font-size:1.13rem;line-height:1.6;color:var(--muted);max-width:630px;margin:0}
 @media(max-width:700px){.view-tabs{gap:16px;flex-wrap:wrap}.view-tabs button{font-size:.78rem}}
 @media(max-width:680px){.tab-header{padding:28px 0 24px}.tab-header h1{font-size:clamp(2rem,8vw,2.6rem)}.tab-header-subtitle{font-size:1rem}}
+
+.examples,.outlook{padding:16px 20px;margin:18px 0;background:#e6eeed;border-left:3px solid var(--blue);font-size:.9rem}
+.examples p,.outlook p{margin:3px 0 10px}
+.examples div,.outlook div{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.examples button.secondary{background:#fffefa;text-align:left;white-space:normal;min-height:42px}
+.examples button.secondary:hover{background:var(--blue);color:white}
+.outlook div{justify-content:space-between;border-top:1px solid #bdcecc;padding:8px 0;flex-wrap:nowrap}
+.outlook b{color:var(--blue);font:600 1.4rem Georgia,serif;white-space:nowrap}
+.outlook p:last-child{font-size:.82rem;margin-bottom:0}
+#comparison-heading{scroll-margin:20px}
+@media(max-width:600px){.examples,.outlook{padding:12px}.examples button.secondary{width:100%;font-size:.85rem}.comparison-heading{flex-wrap:wrap}}

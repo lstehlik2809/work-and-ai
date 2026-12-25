@@ -98,12 +98,17 @@ try {
       let release; const held = new Promise(resolve => release = resolve);
       await page.route('**/data/occupations.json', async route => { await held; await route.continue(); });
       await page.goto(base); assert.equal(await dialog(page).count(), 0); assert.equal(await page.evaluate(k => localStorage.getItem(k), key), null);
-      release(); await checkStep(page, 0); await page.unroute('**/data/occupations.json');
+      release(); await page.locator('#job-title:enabled').waitFor();
+      assert.equal(await dialog(page).count(), 0);
+      await page.locator('.examples button').first().click();
+      assert.match(await page.locator('.comparison thead').innerText(), /Human resources specialists/i);
+      await button(page, 'Clear comparison').click();
+      await start(page); await page.unroute('**/data/occupations.json');
       await walk(page, {screenshots: name === 'chromium' ? 'desktop' : null, back: true});
       assert.equal(await page.evaluate(k => localStorage.getItem(k), key), 'seen');
       await page.reload(); await page.waitForFunction(() => document.querySelector('#job-title')?.disabled === false); assert.equal(await dialog(page).count(), 0);
       await start(page); await button(page, 'Skip tour').click(); await page.reload(); await page.waitForFunction(() => document.querySelector('#job-title')?.disabled === false); assert.equal(await dialog(page).count(), 0);
-      const firstSkip = await browser.newPage(); await firstSkip.goto(base); await checkStep(firstSkip, 0); await button(firstSkip, 'Skip tour').click(); await firstSkip.reload(); await firstSkip.waitForFunction(() => document.querySelector('#job-title')?.disabled === false); assert.equal(await dialog(firstSkip).count(), 0); await firstSkip.close();
+      const firstSkip = await browser.newPage(); await firstSkip.goto(base); await start(firstSkip); await button(firstSkip, 'Skip tour').click(); await firstSkip.reload(); await firstSkip.waitForFunction(() => document.querySelector('#job-title')?.disabled === false); assert.equal(await dialog(firstSkip).count(), 0); await firstSkip.close();
       result.checks.push('AS-01/02: delayed readiness, first visit, all eight steps, map/heatmap Back, completion, Skip, reload and replay');
 
       await start(page);
@@ -119,7 +124,7 @@ try {
       await checkStep(page, 0); await walk(page); await settled(page); const after = await state(page);
       assert(Math.abs(before.scroll - after.scroll) <= 2, 'original scroll restored'); delete before.scroll; delete after.scroll; assert.deepEqual(after, before);
       await start(page); await button(page, 'Next').click(); await button(page, 'Skip tour').click(); const skipped = await state(page); delete skipped.scroll; assert.deepEqual(skipped, before);
-      const shared = await browser.newPage(); await shared.goto(page.url()); await checkStep(shared, 0); await walk(shared); assert.equal(await shared.locator('.comparison thead th').count(), 3); await shared.close();
+      const shared = await browser.newPage(); await shared.goto(page.url()); await start(shared); await walk(shared); assert.equal(await shared.locator('.comparison thead th').count(), 3); await shared.close();
       result.checks.push('AS-03/05: keyboard trap, inert background focus, Escape focus return, populated comparison/search/share preserved, fresh shared URL');
 
       await page.getByRole('button', {name: 'Find by skills', exact: true}).click();
@@ -164,7 +169,7 @@ try {
 
       const denied = await browser.newPage(); denied.on('pageerror', e => result.errors.push(String(e)));
       await denied.addInitScript(() => { for (const method of ['getItem', 'setItem']) Storage.prototype[method] = () => { throw new DOMException('Blocked', 'SecurityError'); }; });
-      await denied.goto(base); await checkStep(denied, 0); await escape(denied); await denied.getByRole('tab', {name: 'Occupation map', exact: true}).click(); assert.equal(await dialog(denied).count(), 0); await start(denied); await escape(denied); await denied.close();
+      await denied.goto(base); await start(denied); await escape(denied); await denied.getByRole('tab', {name: 'Occupation map', exact: true}).click(); assert.equal(await dialog(denied).count(), 0); await start(denied); await escape(denied); await denied.close();
       result.checks.push('AS-08: denied storage remains usable with no repeated presentation during mount');
 
       const failure = await context.newPage(); await returningVisitor(failure); let fail = true;
