@@ -1,9 +1,10 @@
 import type {Exposure, Occupation, Snapshot} from './types';
 import type {SkillsData} from '../search/skills';
+import {PA} from '../palette';
 
 export const EXPOSURE_LEVELS = ['Low', 'Moderate', 'High', 'Very high'] as const;
 export const EXPOSURE_RADIUS: Record<Exposure, number> = {Low: 3, Moderate: 4.5, High: 6, 'Very high': 8};
-export const EXPOSURE_COLOR: Record<Exposure, string> = {Low: '#788e82', Moderate: '#4b8194', High: '#ae743c', 'Very high': '#963f47'};
+export const EXPOSURE_COLOR: Record<Exposure, string> = {Low: PA.band, Moderate: PA.mid, High: PA.slate, 'Very high': PA.petrol};
 export const IMPORTANT_SKILL_THRESHOLD = 3;
 export type ExposureCounts = Record<Exposure | 'Unavailable', number>;
 export interface MapOccupation {

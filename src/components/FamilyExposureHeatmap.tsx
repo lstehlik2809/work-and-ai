@@ -3,6 +3,7 @@ import {familyExposureColumns} from '../domain/family-exposure';
 import type {FamilyExposure, FamilyExposureRow} from '../domain/family-exposure';
 import type {Occupation} from '../domain/types';
 import FamilyOccupationPanel from './FamilyOccupationPanel';
+import {familyShareStyle} from '../palette';
 import './family-exposure-heatmap.css';
 
 interface Props {
@@ -40,8 +41,7 @@ export default function FamilyExposureHeatmap({rows, excludedCount, occupations,
             onClick={event => setOpenFamily({code: row.code, trigger: event.currentTarget})}>{row.name}</button><span className="family-heatmap-total">n = {row.total}</span></th>
           {columns.map(exposure => {
             const count = row.counts[exposure], share = count / row.total * 100;
-            // Black and white both exceed 4.5:1 at the 78% transition on this ramp.
-            const style = {background: `color-mix(in srgb, #245877 ${share}%, #f4f8fb)`, color: share >= 78 ? '#fff' : '#000'};
+            const style = familyShareStyle(share);
             return <td key={exposure} data-exposure={exposure} data-count={count} data-total={row.total}>
               {count ? <button type="button" style={style} data-exposure={exposure} data-count={count} data-total={row.total}
                 aria-label={`${row.name}, ${exposure}: ${share.toFixed(1)}%, ${count} of ${row.total} occupations. Show map-eligible occupations.`}

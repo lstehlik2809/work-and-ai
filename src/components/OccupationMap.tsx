@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import type {KeyboardEvent, PointerEvent, RefObject} from 'react';
+import {PA} from '../palette';
 import TabHeader from './TabHeader';
 import FamilyExposureHeatmap from './FamilyExposureHeatmap';
 import {aggregateFamilyExposure} from '../domain/family-exposure';
@@ -21,7 +22,7 @@ type ExposureChoice = typeof EXPOSURE_CHOICES[number];
 interface FamilyDrilldown {familyCode: string; familyName: string; exposure: FamilyExposure; count: number; mappedCount: number; sequence: number}
 const point = (node: MapOccupation) => ({x: 60 + node.displayX * 600, y: 30 + node.displayY * 600});
 const exposureOrder = (exposure: Exposure | null) => exposure === null ? -1 : EXPOSURE_LEVELS.indexOf(exposure);
-const categoryColor = (exposure: Exposure | null) => exposure === null ? '#62665f' : EXPOSURE_COLOR[exposure];
+const categoryStroke = (level: ExposureChoice) => level === 'Unavailable' || level === 'Low' || level === 'Moderate' ? PA.muted : PA.ink;
 function clampView(x: number, y: number, zoom: number) {
   return {x: Math.max(0, Math.min(WIDTH - WIDTH / zoom, x)), y: Math.max(0, Math.min(HEIGHT - HEIGHT / zoom, y)), zoom};
 }
@@ -397,7 +398,7 @@ function OccupationMapView({snapshot, skills, onSelect, model, active, drilldown
         <p className="map-caution">Sizes are four ordered categories, not a numeric scale. Each occupation counts once; this is not weighted by employment. Nearby points have approximately similar skill profiles; directions have no standalone meaning.</p>
         <div className="map-legend" aria-label="AI exposure color and size legend">
           {[...EXPOSURE_LEVELS, 'Unavailable' as const].map(level => <span key={level}>
-            <svg width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r={level === 'Unavailable' ? 4.5 : EXPOSURE_RADIUS[level]} fill={level === 'Unavailable' ? 'none' : EXPOSURE_COLOR[level]} stroke={level === 'Unavailable' ? '#62665f' : EXPOSURE_COLOR[level]} strokeDasharray={level === 'Unavailable' ? '2 2' : undefined}/></svg>{level}
+            <svg width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r={level === 'Unavailable' ? 4.5 : EXPOSURE_RADIUS[level]} fill={level === 'Unavailable' ? 'none' : EXPOSURE_COLOR[level]} stroke={categoryStroke(level)} strokeDasharray={level === 'Unavailable' ? '2 2' : undefined}/></svg>{level}
           </span>)}
         </div>
         <div className="map-canvas-wrap">
@@ -428,7 +429,7 @@ function OccupationMapView({snapshot, skills, onSelect, model, active, drilldown
               return <circle key={occupation.code} ref={element => {if (element) nodeRefs.current.set(occupation.code, element); else nodeRefs.current.delete(occupation.code);}}
                 data-testid="map-node" data-code={occupation.code} data-x={p.x} data-y={p.y} data-exposure={occupation.exposure ?? 'Unavailable'} data-search-match={matchCodes.has(occupation.code)}
                 cx={p.x} cy={p.y} r={(occupation.exposure === null ? 4.5 : EXPOSURE_RADIUS[occupation.exposure]) / Math.sqrt(view.zoom)}
-                fill={occupation.exposure === null ? '#fffefa' : categoryColor(occupation.exposure)} stroke={active ? '#172f40' : categoryColor(occupation.exposure)}
+                fill={occupation.exposure === null ? PA.paper : EXPOSURE_COLOR[occupation.exposure]} stroke={active ? PA.purple : categoryStroke(occupation.exposure ?? 'Unavailable')}
                 strokeWidth={(active ? 3 : neighborCodes.has(occupation.code) ? 1.8 : 0.7) / Math.sqrt(view.zoom)} strokeDasharray={occupation.exposure === null ? '2 2' : undefined}
                 className={`map-node${active ? ' is-selected' : ''}${term && !matchCodes.has(occupation.code) ? ' is-search-context' : ''}`} role="button" tabIndex={anchorCode === occupation.code ? 0 : -1}
                 aria-label={`${occupation.title}, ${occupation.code}, ${occupationFamilyName(occupation.code)}, ${occupation.exposure ?? 'unavailable'} AI exposure, ${node.importantSkills.length} important skills`}
@@ -436,8 +437,8 @@ function OccupationMapView({snapshot, skills, onSelect, model, active, drilldown
                 <title>{occupation.title} · {occupationFamilyName(occupation.code)} · {occupation.exposure ?? 'Unavailable'} exposure · {node.importantSkills.length} important skills</title>
               </circle>;
             })}
-            {matches.map(node => <circle key={node.occupation.code} data-testid="map-highlight" data-code={node.occupation.code} className="map-highlight" cx={point(node).x} cy={point(node).y} r={((node.occupation.exposure === null ? 4.5 : EXPOSURE_RADIUS[node.occupation.exposure]) + 3) / Math.sqrt(view.zoom)} fill="none" stroke="#172f40" strokeWidth={1.8 / Math.sqrt(view.zoom)} pointerEvents="none" aria-hidden="true"/>)}
-            {selectedVisible && selected && <g pointerEvents="none" aria-hidden="true"><circle cx={point(selected).x} cy={point(selected).y} r={(EXPOSURE_RADIUS[selected.occupation.exposure ?? 'Moderate'] + 5) / Math.sqrt(view.zoom)} fill="none" stroke="#172f40" strokeWidth={1.5 / view.zoom}/></g>}
+            {matches.map(node => <circle key={node.occupation.code} data-testid="map-highlight" data-code={node.occupation.code} className="map-highlight" cx={point(node).x} cy={point(node).y} r={((node.occupation.exposure === null ? 4.5 : EXPOSURE_RADIUS[node.occupation.exposure]) + 3) / Math.sqrt(view.zoom)} fill="none" stroke={PA.purple} strokeWidth={1.8 / Math.sqrt(view.zoom)} pointerEvents="none" aria-hidden="true"/>)}
+            {selectedVisible && selected && <g pointerEvents="none" aria-hidden="true"><circle cx={point(selected).x} cy={point(selected).y} r={(EXPOSURE_RADIUS[selected.occupation.exposure ?? 'Moderate'] + 5) / Math.sqrt(view.zoom)} fill="none" stroke={PA.purple} strokeWidth={1.5 / view.zoom}/></g>}
           </svg>
           {selectedVisible && selected && <SelectedOccupationLabel selected={selected} nodes={visible} view={view} svgRef={svgRef}/>}
           {!visible.length && <p className="map-empty">No mapped occupations match the current filters. Choose another job family or exposure category, or return both filters to All.</p>}
@@ -451,7 +452,7 @@ function OccupationMapView({snapshot, skills, onSelect, model, active, drilldown
         <p className="hint">{listed.length} {term ? 'matching' : 'visible'} {listed.length === 1 ? 'occupation' : 'occupations'}. Equal categories are listed alphabetically, with no ranking within a category.</p>
         {term && !listed.length && <p className="map-list-empty">No matching occupations{filterScope}. Try another title, code, skill, job family or exposure category. The map retains surrounding occupations within the filters.</p>}
         <ul>{listed.map(node => <li key={node.occupation.code}><button type="button" data-testid="map-list-occupation" data-code={node.occupation.code} aria-pressed={selectedCode === node.occupation.code} onClick={() => choose(node)}>
-          <span>{node.occupation.title}</span><small><span className="map-category-dot" style={{background: node.occupation.exposure === null ? 'transparent' : categoryColor(node.occupation.exposure)}}/>{node.occupation.exposure ?? 'Unavailable'} · {node.occupation.code}</small>
+          <span>{node.occupation.title}</span><small><span className="map-category-dot" style={{background: node.occupation.exposure === null ? 'transparent' : EXPOSURE_COLOR[node.occupation.exposure]}}/>{node.occupation.exposure ?? 'Unavailable'} · {node.occupation.code}</small>
         </button></li>)}</ul>
       </aside>
     </div>

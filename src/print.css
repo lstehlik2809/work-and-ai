@@ -1,6 +1,6 @@
 @media print {
   @page { size: A4 landscape; margin: 15mm; }
-  :root, body { background: white !important; color: black !important; font-size: 10pt; line-height: 1.4; }
+  :root, body { background: var(--paper) !important; color: var(--ink) !important; font-size: 10pt; line-height: 1.4; }
   .no-print, .intro, .search-section, button, .methodology { display: none !important; }
   .masthead, main { max-width: none !important; padding-left: 0 !important; padding-right: 0 !important; }
   .masthead { padding-top: 0 !important; padding-bottom: 12px !important; }
@@ -19,7 +19,7 @@
   .print-sources { display: block !important; font-size: 8pt; overflow-wrap: anywhere; }
   footer { margin-top: 18px !important; padding-top: 12px !important; padding-bottom: 0 !important; }
   footer p { margin-bottom: 6px !important; }
-  .comparison-note, .scope-note, .context { color: black !important; }
+  .comparison-note, .scope-note, .context { color: var(--ink) !important; }
   .attribution { font-size: 8pt !important; }
 }
 
