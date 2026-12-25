@@ -47,7 +47,18 @@ export default function App({diagnosticFault='none'}:{diagnosticFault?:Diagnosti
  function changeTourView(next:TourView|null){setTourView(next);if(next==='map'||next==='family'||next==='patterns'){if(next==='map'||next==='family')setMapOpened(true);else setPatternsOpened(true);if(!skillsData&&!skillsLoading&&!skillsError)void loadSkills();}}
  function closeSkills(){resetSemantic();setMode('skills');setSkillsOpen(false);setOutcome(empty);setSearched(false);setTimeout(()=>skillTrigger.current?.focus(),0);}
  function toggleSkill(id:string){resetSemantic();setMode('skills');setSkillIds(ids=>ids.includes(id)?ids.filter(s=>s!==id):[...ids,id]);}
- function updateComparison(codes:string[],message:string){setCompare(codes);setNotice(message);if(location.hash&&data){history.replaceState(null,'',location.pathname+location.search+(codes.length?shareHash(codes,data.release.id):''));setShareWarning('');}setTimeout(()=>{if(codes.length)comparisonHeading.current?.focus();else titleInput.current?.focus();},0);}
+ function updateComparison(codes:string[],message:string){
+  setCompare(codes);setNotice(message);
+  if(location.hash&&data){history.replaceState(null,'',location.pathname+location.search+(codes.length?shareHash(codes,data.release.id):''));setShareWarning('');}
+  setTimeout(()=>{
+   if(!codes.length){titleInput.current?.focus();return;}
+   const heading=comparisonHeading.current;
+   if(!heading)return;
+   heading.focus();
+   const outlook=heading.closest('.comparison')?.querySelector('.outlook');
+   if(outlook && outlook.getBoundingClientRect().bottom>window.innerHeight)heading.scrollIntoView({block:'start'});
+  },0);
+ }
  function openDescription(){resetSemantic();descriptionSearch.reset();setQuery('');setMode('description');setTitleSearching(false);setSkillsOpen(false);setOutcome(empty);setSearched(false);setRefine(true);}
  function closeDescription(){resetSemantic();setOutcome(empty);setSearched(false);setRefine(false);setTimeout(()=>describeTrigger.current?.focus(),0);}
  const current=data?.occupations.find(o=>o.code===selected?.code),role=current?.roles.find(r=>r.code===selected?.roleCode)||current?.roles[0];

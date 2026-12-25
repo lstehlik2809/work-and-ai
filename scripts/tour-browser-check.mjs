@@ -102,6 +102,10 @@ try {
       assert.equal(await dialog(page).count(), 0);
       await page.locator('.examples button').first().click();
       assert.match(await page.locator('.comparison thead').innerText(), /Human resources specialists/i);
+      await page.waitForFunction(() => {
+        const outlook = document.querySelector('.outlook')?.getBoundingClientRect();
+        return document.activeElement?.id === 'comparison-heading' && outlook && outlook.top >= 0 && outlook.bottom <= innerHeight;
+      });
       await page.getByRole('button', {name:'Clear comparison', exact:true}).click();
       await start(page); await page.unroute('**/data/occupations.json');
       await walk(page, {screenshots: name === 'chromium' ? 'desktop' : null, back: true});
@@ -161,7 +165,15 @@ try {
       assert(await page.locator('#patterns-view').isVisible()); assert.equal(await page.locator('#patterns-search').inputValue(), 'Programming'); assert.equal(await page.locator('#patterns-baseline').inputValue(), 'rest'); assert.equal(await page.locator('.patterns-table').innerText(), patternsBefore);
       result.checks.push('AS-04: skills selections/results, description draft, map selection/filter and pattern filter/baseline/sort survive full replay');
 
-      for (const viewport of [{width: 320, height: 568}, {width: 390, height: 844}, {width: 640, height: 450}]) { await start(page); await page.setViewportSize(viewport); await walk(page, {screenshots: name === 'chromium' ? `mobile-${viewport.width}` : null, back: true}); }
+      for (const viewport of [{width: 320, height: 568}, {width: 390, height: 844}, {width: 640, height: 450}]) {
+        await start(page);
+        await page.setViewportSize(viewport);
+        await page.waitForFunction(() => {
+          const field = document.querySelector('#job-title').getBoundingClientRect();
+          return field.top >= 0 && field.bottom <= document.querySelector('.tour-card').getBoundingClientRect().top;
+        });
+        await walk(page, {screenshots: name === 'chromium' ? `mobile-${viewport.width}` : null, back: true});
+      }
       await page.setViewportSize({width: 1280, height: 900}); await page.evaluate(() => document.documentElement.style.zoom = '2'); await start(page); await walk(page, {screenshots: name === 'chromium' ? 'zoom200' : null}); await page.evaluate(() => document.documentElement.style.zoom = '1');
       assert(!requests.some(url => /\.onnx|\.wasm|vectors\.bin|PRIVATE_TOUR_DRAFT/.test(url)));
       await start(page); await page.emulateMedia({media: 'print'}); assert.equal(await page.locator('#tour-replay').isVisible(), false); assert.equal(await dialog(page).isVisible(), false); await page.emulateMedia({media: 'screen'}); await escape(page);

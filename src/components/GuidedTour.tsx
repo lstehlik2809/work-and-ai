@@ -89,6 +89,8 @@ export default function GuidedTour({ready, request, onViewChange}: {
       setSpotlight(previous => previous && Object.keys(next).every(key => previous[key as keyof typeof next] === next[key as keyof typeof next]) ? previous : next);
     };
     const schedule = () => {cancelAnimationFrame(frame); frame = requestAnimationFrame(update);};
+    // Reflow can move the same target outside the visible area above the card.
+    const reposition = () => {scrolledTarget = null; schedule();};
     const resize = new ResizeObserver(schedule);
     resize.observe(document.body);
     resize.observe(card.current!);
@@ -96,17 +98,17 @@ export default function GuidedTour({ready, request, onViewChange}: {
     if (target) resize.observe(target);
     const mutations = new MutationObserver(schedule);
     if (target) mutations.observe(target, {childList: true, subtree: true});
-    window.addEventListener('resize', schedule);
+    window.addEventListener('resize', reposition);
     window.addEventListener('scroll', schedule, true);
-    window.visualViewport?.addEventListener('resize', schedule);
+    window.visualViewport?.addEventListener('resize', reposition);
     heading.current?.focus({preventScroll: true});
     update();
     return () => {
       cancelAnimationFrame(frame);
       resize.disconnect(); mutations.disconnect();
-      window.removeEventListener('resize', schedule);
+      window.removeEventListener('resize', reposition);
       window.removeEventListener('scroll', schedule, true);
-      window.visualViewport?.removeEventListener('resize', schedule);
+      window.visualViewport?.removeEventListener('resize', reposition);
     };
   }, [index]);
 
