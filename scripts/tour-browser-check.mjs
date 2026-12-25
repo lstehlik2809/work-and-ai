@@ -102,7 +102,7 @@ try {
       assert.equal(await dialog(page).count(), 0);
       await page.locator('.examples button').first().click();
       assert.match(await page.locator('.comparison thead').innerText(), /Human resources specialists/i);
-      await button(page, 'Clear comparison').click();
+      await page.getByRole('button', {name:'Clear comparison', exact:true}).click();
       await start(page); await page.unroute('**/data/occupations.json');
       await walk(page, {screenshots: name === 'chromium' ? 'desktop' : null, back: true});
       assert.equal(await page.evaluate(k => localStorage.getItem(k), key), 'seen');
